@@ -37,7 +37,7 @@ globalThis.arduinoSuggestions = [
       sk: "Opakuje blok kódu s počítadlom.",
       en: "Repeats a block of code using a counter."
     },
-    snippet: "for (int ${1:i} = 0; ${1:i} < ${2:count}; ${1:i}++) {\n  ${3:// kód}\n}"
+    snippet: "for (int i = 0; ${1:i < 10}; i++) {\n  ${2:// kód}\n}"
   },
   {
     name: "pinMode",

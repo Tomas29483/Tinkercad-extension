@@ -26,6 +26,10 @@ The suggestion panel is anchored just below the caret when space allows. It
 shows up to six rows at once; scroll the list or use the arrow keys for more
 matches.
 
+Control-flow snippets (`if`, `for`, `while`, `do...while`, and `switch`) select
+their condition/value placeholder first. Type to replace it, then press Tab to
+move to the next placeholder.
+
 The extension stores its settings and custom snippets in Chrome local storage.
 It does not send source code or settings to a server.
 

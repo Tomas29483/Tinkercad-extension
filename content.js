@@ -13,6 +13,7 @@
   let activeSnippet = null;
   let matches = [];
   let selectedIndex = 0;
+  let interactionVersion = 0;
   let popup;
 
   const readSettings = () => chrome.storage.local.get("settings").then(({ settings: saved }) => {
@@ -99,9 +100,17 @@
       replace(insert, selectionStart, selectionEnd, prefixExtra) {
         const replacementFrom = from - (prefixExtra || 0);
         target.setRangeText(insert, replacementFrom, end, "select");
-        target.setSelectionRange(replacementFrom + selectionStart, replacementFrom + selectionEnd);
         target.focus();
         target.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert }));
+        const expectedValue = target.value;
+        const restoreSelection = () => {
+          if (!target.isConnected || document.activeElement !== target || target.value !== expectedValue) return;
+          const safeStart = Math.min(replacementFrom + selectionStart, target.value.length);
+          const safeEnd = Math.min(replacementFrom + selectionEnd, target.value.length);
+          target.setSelectionRange(safeStart, safeEnd);
+        };
+        restoreSelection();
+        deferSelectionRestore(restoreSelection);
       },
       select(selectionStart, selectionEnd) {
         target.setSelectionRange(selectionStart, selectionEnd);
@@ -122,7 +131,7 @@
     const endRange = range.cloneRange();
     endRange.selectNodeContents(root);
     endRange.setEnd(range.endContainer, range.endOffset);
-    const value = root.innerText || root.textContent || "";
+    const value = root.textContent || "";
     const start = beforeRange.toString().length;
     const end = endRange.toString().length;
     const lineStart = value.lastIndexOf("\n", start - 1) + 1;
@@ -143,21 +152,28 @@
       before: value.slice(0, start),
       rect: { left: rect.left, top: rect.top, bottom: rect.bottom },
       replace(insert, selectionStart, selectionEnd, prefixExtra) {
-        const current = window.getSelection();
         const replacement = document.createRange();
-        const fromPoint = textOffsetPoint(root, from - (prefixExtra || 0));
+        const replacementFrom = from - (prefixExtra || 0);
+        const fromPoint = textOffsetPoint(root, replacementFrom);
         const toPoint = textOffsetPoint(root, end);
         replacement.setStart(fromPoint.node, fromPoint.offset);
         replacement.setEnd(toPoint.node, toPoint.offset);
         replacement.deleteContents();
         const textNode = document.createTextNode(insert);
         replacement.insertNode(textNode);
-        const selected = document.createRange();
-        selected.setStart(textNode, selectionStart === undefined ? textNode.length : selectionStart);
-        selected.setEnd(textNode, selectionEnd === undefined ? textNode.length : selectionEnd);
-        current.removeAllRanges();
-        current.addRange(selected);
         root.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: insert }));
+        const expectedValue = root.textContent || "";
+        const restoreSelection = () => {
+          if (!root.isConnected || document.activeElement !== root || root.textContent !== expectedValue) return;
+          root.focus();
+          selectContentEditableRange(
+            root,
+            replacementFrom + (selectionStart === undefined ? insert.length : selectionStart),
+            replacementFrom + (selectionEnd === undefined ? insert.length : selectionEnd)
+          );
+        };
+        restoreSelection();
+        deferSelectionRestore(restoreSelection);
       },
       select(selectionStart, selectionEnd) {
         const selection = window.getSelection();
@@ -177,10 +193,33 @@
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode())) {
-      if (offset <= node.textContent.length) return { node, offset };
+      if (offset < node.textContent.length) return { node, offset };
       offset -= node.textContent.length;
     }
     return { node: root, offset: root.childNodes.length };
+  }
+
+  function deferSelectionRestore(restore) {
+    const version = interactionVersion;
+    let frames = 0;
+    const attempt = () => {
+      if (version !== interactionVersion) return;
+      restore();
+      frames += 1;
+      if (frames < 2) requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
+  }
+
+  function selectContentEditableRange(root, start, end) {
+    const selection = window.getSelection();
+    const selected = document.createRange();
+    const startPoint = textOffsetPoint(root, Math.min(start, root.textContent.length));
+    const endPoint = textOffsetPoint(root, Math.min(end, root.textContent.length));
+    selected.setStart(startPoint.node, startPoint.offset);
+    selected.setEnd(endPoint.node, endPoint.offset);
+    selection.removeAllRanges();
+    selection.addRange(selected);
   }
 
   function completionAt(beforeCursor) {
@@ -365,12 +404,12 @@
     const stops = [];
     let text = "";
     let cursor = 0;
-    const pattern = /\$\{(\d+):([^}]+)\}/g;
+    const pattern = /\$\{(\d+)(?::([^}]*))?\}/g;
     let match;
     while ((match = pattern.exec(source))) {
       text += source.slice(cursor, match.index);
       const start = text.length;
-      text += match[2];
+      text += match[2] || "";
       const order = Number(match[1]);
       if (!stops.some(stop => stop.order === order)) {
         stops.push({ order, start, end: text.length });
@@ -380,6 +419,11 @@
     text += source.slice(cursor);
     stops.sort((a, b) => a.order - b.order);
     return { text, stops };
+  }
+
+  function consumeKey(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
   }
 
   function choose(index) {
@@ -425,7 +469,7 @@
       activeSnippet = null;
       return false;
     }
-    event.preventDefault();
+    consumeKey(event);
     if (activeSnippet.index + 1 < activeSnippet.stops.length) {
       activeSnippet.index += 1;
       const next = activeSnippet.stops[activeSnippet.index];
@@ -479,6 +523,7 @@
   }
 
   document.addEventListener("input", event => {
+    interactionVersion += 1;
     updateSnippetPositions(event.target);
     update(event.target);
   }, true);
@@ -487,20 +532,24 @@
     update(event.target);
   }, true);
   document.addEventListener("keydown", event => {
+    interactionVersion += 1;
     if (advanceSnippet(event, event.target)) return;
     if (popup.hidden || !matches.length) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
+      consumeKey(event);
       selectedIndex = (selectedIndex + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length;
       render();
       popup.querySelector(`[aria-selected="true"]`)?.scrollIntoView({ block: "nearest" });
     } else if (event.key === "Enter" || event.key === "Tab") {
-      event.preventDefault();
+      consumeKey(event);
       choose(selectedIndex);
     } else if (event.key === "Escape") {
-      event.preventDefault();
+      consumeKey(event);
       hide();
     }
+  }, true);
+  document.addEventListener("pointerdown", () => {
+    interactionVersion += 1;
   }, true);
   document.addEventListener("focusin", event => {
     if (getEditor(event.target)) update(event.target);

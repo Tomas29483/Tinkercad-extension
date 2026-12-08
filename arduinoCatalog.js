@@ -137,11 +137,11 @@ function addKeyword(name, signature, snippet, description) {
   } else if (name === "else") {
     addKeyword(name, "else", "else {\n  \${1:// code}\n}", { sk, en });
   } else if (name === "for") {
-    addKeyword(name, "for (initialization; condition; step)", "for (int \${1:i} = 0; \${1:i} < \${2:count}; \${1:i}++) {\n  \${3:// code}\n}", { sk, en });
+    addKeyword(name, "for (initialization; condition; step)", "for (int i = 0; \${1:i < 10}; i++) {\n  \${2:// code}\n}", { sk, en });
   } else if (name === "while") {
     addKeyword(name, "while (condition)", "while (\${1:condition}) {\n  \${2:// code}\n}", { sk, en });
   } else if (name === "do") {
-    addKeyword(name, "do...while (condition)", "do {\n  \${1:// code}\n} while (\${2:condition});", { sk, en });
+    addKeyword(name, "do...while (condition)", "do {\n  \${2:// code}\n} while (\${1:condition});", { sk, en });
   } else if (name === "switch") {
     addKeyword(name, "switch (value)", "switch (\${1:value}) {\n  case \${2:1}:\n    \${3:// code}\n    break;\n  default:\n    break;\n}", { sk, en });
   } else if (name === "case") {

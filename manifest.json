@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Tinkercad Arduino Assist",
-  "version": "0.2.1",
+  "version": "0.2.5",
   "description": "VS Code-style offline Arduino code completions for Tinkercad.",
   "permissions": ["storage"],
   "host_permissions": ["https://www.tinkercad.com/*", "https://tinkercad.com/*"],
