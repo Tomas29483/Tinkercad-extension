@@ -14,6 +14,13 @@
   let matches = [];
   let selectedIndex = 0;
   let interactionVersion = 0;
+  let syntaxPanel = null;
+  let syntaxSummary = null;
+  let syntaxDetails = null;
+  let syntaxTimer = null;
+  let syntaxMarks = [];
+  let syntaxExpanded = false;
+  let syntaxHadErrors = false;
   let popup;
 
   const readSettings = () => chrome.storage.local.get("settings").then(({ settings: saved }) => {
@@ -30,6 +37,135 @@
     popup.setAttribute("role", "listbox");
     popup.hidden = true;
     document.documentElement.append(popup);
+  }
+
+  function createSyntaxPanel() {
+    syntaxPanel = document.createElement("section");
+    syntaxPanel.id = "arduino-assist-syntax";
+    syntaxPanel.hidden = true;
+    syntaxSummary = document.createElement("button");
+    syntaxSummary.type = "button";
+    syntaxSummary.className = "arduino-assist-syntax-summary";
+    syntaxSummary.setAttribute("aria-controls", "arduino-assist-syntax-details");
+    syntaxSummary.setAttribute("aria-expanded", "false");
+    syntaxSummary.setAttribute("aria-live", "polite");
+    syntaxSummary.addEventListener("click", () => {
+      syntaxExpanded = !syntaxExpanded;
+      syntaxSummary.setAttribute("aria-expanded", String(syntaxExpanded));
+      syntaxDetails.hidden = !syntaxExpanded;
+    });
+    syntaxDetails = document.createElement("div");
+    syntaxDetails.id = "arduino-assist-syntax-details";
+    syntaxDetails.className = "arduino-assist-syntax-details";
+    syntaxDetails.hidden = true;
+    syntaxPanel.append(syntaxSummary, syntaxDetails);
+    document.documentElement.append(syntaxPanel);
+  }
+
+  function clearSyntaxMarks() {
+    for (const mark of syntaxMarks) mark.clear();
+    syntaxMarks = [];
+    if (window.CSS && window.CSS.highlights) {
+      window.CSS.highlights.delete("arduino-syntax-error");
+    }
+  }
+
+  function clearSyntaxHighlights() {
+    if (syntaxTimer !== null) {
+      clearTimeout(syntaxTimer);
+      syntaxTimer = null;
+    }
+    clearSyntaxMarks();
+  }
+
+  function applySyntaxMarks(editor, errors) {
+    clearSyntaxMarks();
+    const wrapper = editor.identity;
+    const instance = wrapper && wrapper.CodeMirror;
+    if (instance && typeof instance.markText === "function") {
+      for (const error of errors) {
+        syntaxMarks.push(instance.markText(
+          instance.posFromIndex(error.start),
+          instance.posFromIndex(error.end),
+          { className: "arduino-syntax-error" }
+        ));
+      }
+      return;
+    }
+
+    if (!wrapper || !wrapper.isContentEditable ||
+      !window.CSS || !window.CSS.highlights || typeof window.Highlight !== "function") return;
+    const ranges = errors.map(error => {
+      const range = document.createRange();
+      const start = textOffsetPoint(wrapper, error.start);
+      const end = textOffsetPoint(wrapper, error.end);
+      range.setStart(start.node, start.offset);
+      range.setEnd(end.node, end.offset);
+      return range;
+    });
+    if (ranges.length) {
+      window.CSS.highlights.set("arduino-syntax-error", new window.Highlight(...ranges));
+    }
+  }
+
+  function renderSyntaxResult(editor, result) {
+    if (!syntaxPanel) createSyntaxPanel();
+    const hasErrors = result.total > 0;
+    if (hasErrors && !syntaxHadErrors) syntaxExpanded = true;
+    if (!hasErrors) syntaxExpanded = false;
+    syntaxHadErrors = hasErrors;
+    syntaxPanel.hidden = false;
+    syntaxSummary.classList.toggle("has-errors", hasErrors);
+    const issueCount = settings.language === "en"
+      ? `${result.total} structural issue${result.total === 1 ? "" : "s"}`
+      : (result.total === 1 ? "1 štrukturálny problém" : `${result.total} štrukturálnych problémov`);
+    syntaxSummary.textContent = hasErrors
+      ? `C++: ${issueCount}`
+      : (settings.language === "en" ? "C++: structure looks balanced" : "C++: základná kontrola bez chýb");
+    syntaxSummary.setAttribute("aria-expanded", String(syntaxExpanded));
+    syntaxDetails.replaceChildren();
+
+    const list = document.createElement("ul");
+    list.className = "arduino-assist-syntax-list";
+    const language = settings.language === "en" ? "en" : "sk";
+    for (const error of result.errors) {
+      const item = document.createElement("li");
+      item.textContent = `${language === "en" ? "Line" : "Riadok"} ${error.line}, ${language === "en" ? "column" : "stĺpec"} ${error.column}: ${error[language]}`;
+      list.append(item);
+    }
+    if (result.total > result.errors.length) {
+      const item = document.createElement("li");
+      item.textContent = language === "en"
+        ? `${result.total - result.errors.length} more issues not shown.`
+        : `Ďalších ${result.total - result.errors.length} problémov sa nezobrazuje.`;
+      list.append(item);
+    }
+    if (result.errors.length) syntaxDetails.append(list);
+
+    const note = document.createElement("p");
+    note.className = "arduino-assist-syntax-note";
+    note.textContent = language === "en"
+      ? "Offline structural check only; it is not a full C++ compiler."
+      : "Len offline kontrola zátvoriek, reťazcov a komentárov; nejde o plnohodnotný C++ kompilátor.";
+    syntaxDetails.append(note);
+    syntaxDetails.hidden = !syntaxExpanded;
+    applySyntaxMarks(editor, result.errors);
+  }
+
+  function scheduleSyntaxCheck(editor) {
+    if (!globalThis.arduinoSyntaxChecker) return;
+    if (!syntaxPanel) createSyntaxPanel();
+    if (syntaxTimer !== null) clearTimeout(syntaxTimer);
+    syntaxPanel.hidden = false;
+    syntaxSummary.textContent = settings.language === "en" ? "Checking C++ structure…" : "Kontrolujem štruktúru C++…";
+    clearSyntaxMarks();
+    const identity = editor.identity;
+    const source = editor.value;
+    syntaxTimer = setTimeout(() => {
+      syntaxTimer = null;
+      if (!currentEditor || currentEditor.identity !== identity) return;
+      renderSyntaxResult(currentEditor, globalThis.arduinoSyntaxChecker.check(source));
+    }, 250);
   }
 
   function codeMirrorEditor(target) {
@@ -514,9 +650,12 @@
     const editor = getEditor(target);
     if (!editor) {
       hide();
+      clearSyntaxHighlights();
+      if (syntaxPanel) syntaxPanel.hidden = true;
       return;
     }
     currentEditor = editor;
+    scheduleSyntaxCheck(editor);
     matches = rankSuggestions(editor);
     selectedIndex = 0;
     render();
@@ -552,10 +691,20 @@
     interactionVersion += 1;
   }, true);
   document.addEventListener("focusin", event => {
-    if (getEditor(event.target)) update(event.target);
+    if (getEditor(event.target)) {
+      update(event.target);
+    } else if (syntaxPanel && !syntaxPanel.contains(event.target)) {
+      syntaxPanel.hidden = true;
+      clearSyntaxHighlights();
+    }
   }, true);
   document.addEventListener("click", event => {
-    if (popup && !popup.contains(event.target) && !getEditor(event.target)) hide();
+    const inEditor = !!getEditor(event.target);
+    if (popup && !popup.contains(event.target) && !inEditor) hide();
+    if (syntaxPanel && !syntaxPanel.contains(event.target) && !inEditor) {
+      syntaxPanel.hidden = true;
+      clearSyntaxHighlights();
+    }
   }, true);
   chrome.storage.onChanged.addListener((changes, area) => {
     if (area === "local" && changes.settings) {
