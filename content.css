@@ -1,0 +1,100 @@
+#arduino-assist-list {
+  position: fixed;
+  z-index: 2147483647;
+  width: min(520px, calc(100vw - 24px));
+  box-sizing: border-box;
+  overflow: hidden;
+  color: #cccccc;
+  background: #1f1f1f;
+  border: 1px solid #454545;
+  border-radius: 6px;
+  box-shadow: 0 6px 18px #0008;
+  font: 13px/1.4 "Segoe UI", sans-serif;
+}
+
+#arduino-assist-list[hidden] {
+  display: none;
+}
+
+.arduino-assist-items {
+  max-height: 162px;
+  overflow: auto;
+  padding: 3px;
+  scrollbar-color: #686868 #1f1f1f;
+  scrollbar-width: thin;
+}
+
+.arduino-assist-item {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 26px;
+  min-height: 26px;
+  gap: 8px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.arduino-assist-item[aria-selected="true"] {
+  color: #ffffff;
+  background: #04395e;
+}
+
+.arduino-assist-icon {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: #b7b7b7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.15;
+}
+
+.arduino-assist-name {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  color: #cccccc;
+  font: 500 13px/1.4 Consolas, "Cascadia Code", monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arduino-assist-match {
+  color: #75beff;
+  font-weight: 700;
+}
+
+.arduino-assist-kind {
+  flex: 0 0 auto;
+  overflow: hidden;
+  max-width: 150px;
+  color: #a0a0a0;
+  text-overflow: ellipsis;
+}
+
+.arduino-assist-details {
+  padding: 8px 12px 9px 31px;
+  border-top: 1px solid #383838;
+  background: #1b1b1b;
+}
+
+.arduino-assist-signature {
+  overflow: hidden;
+  color: #d7ba7d;
+  font: 12px/1.45 Consolas, "Cascadia Code", monospace;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arduino-assist-description {
+  overflow: hidden;
+  margin-top: 2px;
+  color: #a8a8a8;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

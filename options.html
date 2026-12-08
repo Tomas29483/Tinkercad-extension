@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="sk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nastavenia Arduino Assist</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <h1>Tinkercad Arduino Assist</h1>
+    <p>Návrhy sa spracúvajú lokálne v prehliadači. Zdrojový kód sa nikam neposiela.</p>
+
+    <section>
+      <h2>Zobrazenie</h2>
+      <label for="language">Jazyk vysvetlení</label>
+      <select id="language">
+        <option value="sk">Slovenčina</option>
+        <option value="en">English</option>
+      </select>
+      <label class="inline"><input id="descriptions" type="checkbox"> Zobrazovať vysvetlenia</label>
+    </section>
+
+    <section>
+      <h2>Kategórie návrhov</h2>
+      <div id="categories" class="checkboxes"></div>
+    </section>
+
+    <section>
+      <h2>Vlastné šablóny</h2>
+      <p>Každá šablóna musí obsahovať <code>name</code>, <code>snippet</code> a môže obsahovať <code>signature</code> a <code>description</code> so slovenským a anglickým textom.</p>
+      <label for="customSuggestions">Šablóny vo formáte JSON</label>
+      <textarea id="customSuggestions" spellcheck="false"></textarea>
+      <div class="actions">
+        <button id="import">Importovať JSON</button>
+        <button id="export">Exportovať JSON</button>
+        <input id="importFile" type="file" accept="application/json,.json" hidden>
+      </div>
+    </section>
+
+    <div class="footer">
+      <button id="save" class="primary">Uložiť nastavenia</button>
+      <span id="status" role="status" aria-live="polite"></span>
+    </div>
+  </main>
+  <script src="suggestions.js"></script>
+  <script src="arduinoCatalog.js"></script>
+  <script src="options.js"></script>
+</body>
+</html>

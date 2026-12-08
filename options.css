@@ -1,0 +1,103 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: #202124;
+  background: #f5f7fa;
+  font: 14px/1.5 "Segoe UI", Arial, sans-serif;
+}
+
+main {
+  width: min(760px, calc(100% - 32px));
+  margin: 32px auto;
+}
+
+h1 {
+  margin-bottom: 4px;
+}
+
+section {
+  margin: 20px 0;
+  padding: 20px;
+  background: #fff;
+  border: 1px solid #dadce0;
+  border-radius: 8px;
+}
+
+h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
+}
+
+label {
+  display: block;
+  margin: 10px 0 4px;
+  font-weight: 600;
+}
+
+select,
+textarea {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #9aa0a6;
+  border-radius: 4px;
+  font: inherit;
+}
+
+.inline,
+.checkboxes label {
+  font-weight: 400;
+}
+
+.checkboxes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 4px 16px;
+}
+
+.checkboxes label {
+  margin: 4px 0;
+}
+
+textarea {
+  min-height: 210px;
+  font-family: Consolas, monospace;
+  font-size: 12px;
+}
+
+button {
+  padding: 8px 12px;
+  border: 1px solid #9aa0a6;
+  border-radius: 4px;
+  color: #202124;
+  background: #fff;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #f1f3f4;
+}
+
+.primary {
+  color: #fff;
+  background: #1a73e8;
+  border-color: #1a73e8;
+}
+
+.primary:hover {
+  background: #1765cc;
+}
+
+.actions,
+.footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.footer {
+  min-height: 42px;
+}
