@@ -33,11 +33,6 @@ move to the next placeholder.
 The extension stores its settings and custom snippets in Chrome local storage.
 It does not send source code or settings to a server.
 
-The extension also runs a lightweight offline structural syntax check over the
-entire editor contents. It flags unmatched brackets and unterminated strings or
-comments, underlines those locations red in supported editors, and lists their
-line and column. This is not a full C++ or Arduino compiler.
-
 ## Current limitations
 
 - Tinkercad's editor integration has not yet been verified against an authenticated
