@@ -55,6 +55,7 @@
       prefix,
       memberObject: completion.memberObject,
       directive: completion.directive,
+      inComment: isInComment(value, start),
       before: value.slice(0, start),
       rect: { left: coords.left, top: coords.top, bottom: coords.bottom },
       replace(insert, selectionStart, selectionEnd, prefixExtra) {
@@ -75,8 +76,7 @@
   }
 
   function textInputEditor(target) {
-    if (!(target instanceof HTMLTextAreaElement) &&
-      !(target instanceof HTMLInputElement && /^(text|search)$/i.test(target.type))) return null;
+    if (!(target instanceof HTMLTextAreaElement) || !isCodeEditorElement(target)) return null;
 
     const value = target.value;
     const start = target.selectionStart;
@@ -95,6 +95,7 @@
       prefix,
       memberObject: completion.memberObject,
       directive: completion.directive,
+      inComment: isInComment(value, start),
       before: value.slice(0, start),
       rect,
       replace(insert, selectionStart, selectionEnd, prefixExtra) {
@@ -121,8 +122,9 @@
 
   function contentEditableEditor(target) {
     const root = target.closest('[contenteditable="true"]');
+    if (!root || !isCodeEditorElement(root)) return null;
     const selection = window.getSelection();
-    if (!root || !selection || !selection.rangeCount) return null;
+    if (!selection || !selection.rangeCount) return null;
     const range = selection.getRangeAt(0);
     if (!root.contains(range.startContainer)) return null;
     const beforeRange = range.cloneRange();
@@ -149,6 +151,7 @@
       prefix,
       memberObject: completion.memberObject,
       directive: completion.directive,
+      inComment: isInComment(value, start),
       before: value.slice(0, start),
       rect: { left: rect.left, top: rect.top, bottom: rect.bottom },
       replace(insert, selectionStart, selectionEnd, prefixExtra) {
@@ -235,6 +238,59 @@
     };
   }
 
+  function isCodeEditorElement(element) {
+    return !!element.closest(
+      ".CodeMirror, .cm-content, .cm-editor, .monaco-editor, [data-language='cpp'], [data-mode='cpp'], [data-editor='code']"
+    );
+  }
+
+  function isInComment(source, cursor) {
+    let mode = "code";
+    let quote = "";
+
+    for (let index = 0; index < cursor; index += 1) {
+      const character = source[index];
+      const next = source[index + 1];
+
+      if (mode === "line-comment") {
+        if (character === "\n" || character === "\r") mode = "code";
+        else continue;
+      } else if (mode === "block-comment") {
+        if (character === "*" && next === "/") {
+          mode = "code";
+          index += 1;
+        }
+        continue;
+      } else if (mode === "string") {
+        if (character === "\\") index += 1;
+        else if (character === quote) mode = "code";
+        continue;
+      }
+
+      const rawString = source.slice(index).match(/^(?:u8|u|U|L)?R"([^ ()\\\t\r\n]{0,16})\(/);
+      if (rawString) {
+        const terminator = `)${rawString[1]}"`;
+        const end = source.indexOf(terminator, index + rawString[0].length);
+        if (end < 0 || end >= cursor) return false;
+        index = end + terminator.length - 1;
+        continue;
+      }
+
+      if (character === "/" && next === "/") {
+        mode = "line-comment";
+        index += 1;
+      } else if (character === "/" && next === "*") {
+        mode = "block-comment";
+        index += 1;
+      } else if (character === "\"" || character === "'") {
+        mode = "string";
+        quote = character;
+      }
+    }
+
+    return mode === "line-comment" || mode === "block-comment";
+  }
+
   function getEditor(target) {
     return codeMirrorEditor(target) || textInputEditor(target) || contentEditableEditor(target);
   }
@@ -280,6 +336,7 @@
   }
 
   function rankSuggestions(editor) {
+    if (editor.inComment) return [];
     const prefix = editor.prefix.toLowerCase();
     if (!prefix && !editor.memberObject) return [];
     const context = editor.before.slice(-800);

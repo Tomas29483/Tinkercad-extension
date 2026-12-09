@@ -36,8 +36,8 @@ It does not send source code or settings to a server.
 ## Current limitations
 
 - Tinkercad's editor integration has not yet been verified against an authenticated
-  Tinkercad Circuits session. The content script currently supports CodeMirror,
-  text inputs, textareas, and contenteditable editors.
+  Tinkercad Circuits session. Suggestions are limited to CodeMirror and
+  contenteditable or textarea elements inside recognized code-editor containers.
 - USB, Wi-Fi, SPI, and some analog APIs depend on the target board and installed
   core/libraries. Their presence in the completion catalogue does not guarantee
   that a Tinkercad Arduino Uno simulation supports or compiles them.
